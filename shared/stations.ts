@@ -35,7 +35,7 @@ export const PIOUPIOU_STATION_IDS: string[] = STATIONS.filter((s) => s.source ==
  * Station IDs that have live data (real-time); show green LIVE indicator.
  * Weathercloud values are typically refreshed quickly, so treat them as live too.
  */
-export const LIVE_STATION_IDS = new Set(['33570', 'ISARNT29', 'ISARNT1', '2163'])
+export const LIVE_STATION_IDS = new Set(['33570', '92575', 'ISARNT29', 'ISARNT1', '2163'])
 
 /** Stations with a 24h wind history chart → API path serving `{ from, to, points }`. */
 export const WIND_HISTORY_PATHS: Record<string, string> = {
