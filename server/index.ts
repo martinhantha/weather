@@ -4,6 +4,7 @@ import { useScheduler } from '#scheduler'
 import { isConfigured } from './utils/db'
 import { readSaveMeasurement } from './utils/readSaveMeasurement'
 import { savePioupiouHistory } from './utils/pioupiouHistory'
+import { saveSatteleHistory } from './utils/satteleHistory'
 import { PIOUPIOU_STATION_IDS } from '../shared/stations'
 
 export default defineNitroPlugin(async () => {
@@ -16,6 +17,8 @@ export default defineNitroPlugin(async () => {
             console.log('[DB] Connected with MONGODB_URI (mongoose).')
         } catch (err) {
             console.error('[DB] Mongoose connection failed:', err instanceof Error ? err.message : err)
+            // Without a connection every query would wait 10s in mongoose's buffer. Fail at once so fallbacks answer.
+            mongoose.set('bufferCommands', false)
         }
     } else if (isConfigured(undefined)) {
         console.log('[DB] D1 or other backend configured (no MONGODB_URI for Node).')
@@ -47,5 +50,10 @@ export default defineNitroPlugin(async () => {
         void savePioupiou()
         scheduler.run(savePioupiou).everyFiveMinutes()
         console.log('[scheduler] Pioupiou wind history every 5min (nuxt-scheduler)')
+
+        // Sattele archive records appear every 15 min; polling every 5 keeps the newest one at most ~5 min late.
+        void saveSatteleHistory()
+        scheduler.run(saveSatteleHistory).everyFiveMinutes()
+        console.log('[scheduler] Sattele wind history every 5min (nuxt-scheduler)')
     }
 })

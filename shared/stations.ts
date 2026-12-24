@@ -40,6 +40,7 @@ export const LIVE_STATION_IDS = new Set(['33570', 'ISARNT29', 'ISARNT1', '2163']
 /** Stations with a 24h wind history chart → API path serving `{ from, to, points }`. */
 export const WIND_HISTORY_PATHS: Record<string, string> = {
 	'33570': '/api/measurement/history',
+	'92575': '/api/weatherlink/history?stationId=92575',
 	'2163': '/api/pioupiou/history?stationId=2163',
 }
 

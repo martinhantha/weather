@@ -14,9 +14,11 @@ const props = defineProps<{
 	from: number
 	to: number
 	stationName?: string
+	/** Archive step. Pichlberg and Pioupiou are 10 minutes; Sattele is 15. */
+	slotSec?: number
 }>()
 
-const SLOT_SEC = 10 * 60
+const SLOT_SEC = props.slotSec && props.slotSec > 0 ? props.slotSec : 10 * 60
 const slotWidth = 36
 const layout = { axisTop: 24, plotHeight: 230, axisGap: 6, arrowRow: 34, cellRow: 30, cellGap: 6, axisBottom: 24 }
 const plotTop = layout.axisTop
@@ -159,7 +161,7 @@ watch(() => props.points, scrollToLatest)
 		<header class="mb-4 flex flex-wrap items-start justify-between gap-3">
 			<div>
 				<h3 class="text-base font-semibold text-gray-900">Windverlauf – letzte 24 Stunden</h3>
-				<p class="mt-1 text-sm text-gray-500">{{ stationName ?? 'Pichlberg' }} · km/h · 10-Minuten-Werte</p>
+				<p class="mt-1 text-sm text-gray-500">{{ stationName ?? 'Pichlberg' }} · km/h · {{ Math.round(SLOT_SEC / 60) }}-Minuten-Werte</p>
 			</div>
 			<div class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-700">
 				<span class="inline-flex items-center gap-2">

@@ -1,6 +1,6 @@
 import mongoose, { Schema, model } from 'mongoose'
 
-/** One raw wind reading per station and timestamp (currently Pioupiou, ~5 min cadence). */
+/** One raw wind reading per station and timestamp (Pioupiou ~5 min, Sattele 15 min). */
 const WindSampleSchema = new Schema(
 	{
 		station: { type: String, required: true },

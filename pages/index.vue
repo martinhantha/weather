@@ -190,6 +190,7 @@ function renderWindHistoryContents() {
         from: windHistory.value?.from ?? Math.floor(Date.now() / 1000) - 24 * 60 * 60,
         to: windHistory.value?.to ?? Math.floor(Date.now() / 1000),
         stationName: chartStationName.value,
+        slotSec: chartStationId.value === '92575' ? 15 * 60 : 10 * 60,
     })
 }
 
@@ -348,6 +349,7 @@ onBeforeUnmount(() => {
                 :from="windHistory?.from ?? 0"
                 :to="windHistory?.to ?? 0"
                 :station-name="chartStationName"
+                :slot-sec="chartStationId === '92575' ? 15 * 60 : 10 * 60"
             />
         </section>
     </div>

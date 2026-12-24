@@ -1,15 +1,20 @@
 /**
- * Public WeatherLink summary for Pichlberg.
- * Used only when the local station (89.190.166.17) or the WeatherLink v2 API has no data.
+ * Public WeatherLink summaries for Pichlberg and Sattele.
+ * Pichlberg: used when the local station or the WeatherLink v2 API has no data.
+ * Sattele: used when station 92575 is missing or older than the page freshness limit.
  *
  * `value` is the station's native unit: °F and mph. Direction is degrees.
  * The embed is behind CloudFront and lastReceived moves about once a minute,
- * so this URL is fetched at most once per minute.
+ * so each URL is fetched at most once per minute.
  */
 import type { ICondition } from '~/types'
 
-const DEFAULT_EMBED_URL =
-	'https://www.weatherlink.com/embeddablePage/summaryData/bace478de69c48d49e01c02ec4dd2e40'
+type EmbedStation = 'pichlberg' | 'sattele'
+
+const DEFAULT_EMBED_URL: Record<EmbedStation, string> = {
+	pichlberg: 'https://www.weatherlink.com/embeddablePage/summaryData/bace478de69c48d49e01c02ec4dd2e40',
+	sattele: 'https://www.weatherlink.com/embeddablePage/summaryData/b0faa867aee84814a69f858ccc044a87',
+}
 
 export const PICHLBERG_EMBED_MIN_INTERVAL_MS = 60_000
 
@@ -62,13 +67,19 @@ interface EmbedPayload {
 
 type CacheEntry = { fetchedAt: number; payload: EmbedPayload | null }
 
-const cache = ((globalThis as any).__pichlbergEmbedCache ??= { current: null as CacheEntry | null }) as {
-	current: CacheEntry | null
-}
-let inflight: Promise<EmbedPayload | null> | null = null
+const caches = ((globalThis as any).__weatherlinkEmbedCache ??= {
+	pichlberg: null as CacheEntry | null,
+	sattele: null as CacheEntry | null,
+}) as Record<EmbedStation, CacheEntry | null>
 
-function embedUrl(): string {
-	return process.env.PICHBERG_EMBED_URL?.trim() || DEFAULT_EMBED_URL
+const inflight: Record<EmbedStation, Promise<EmbedPayload | null> | null> = {
+	pichlberg: null,
+	sattele: null,
+}
+
+function embedUrl(station: EmbedStation): string {
+	const fromEnv = station === 'sattele' ? process.env.SATTELE_EMBED_URL : process.env.PICHBERG_EMBED_URL
+	return fromEnv?.trim() || DEFAULT_EMBED_URL[station]
 }
 
 function fahrenheitToCelsius(num: number): number {
@@ -103,37 +114,46 @@ function timestampSeconds(payload: EmbedPayload): number {
 	return raw > 1e12 ? Math.floor(raw / 1000) : Math.floor(raw)
 }
 
-async function loadEmbed(): Promise<EmbedPayload | null> {
+async function loadEmbed(station: EmbedStation): Promise<EmbedPayload | null> {
 	const now = Date.now()
-	if (cache.current && now - cache.current.fetchedAt < PICHLBERG_EMBED_MIN_INTERVAL_MS) {
-		return cache.current.payload
+	const cached = caches[station]
+	if (cached && now - cached.fetchedAt < PICHLBERG_EMBED_MIN_INTERVAL_MS) {
+		return cached.payload
 	}
-	if (inflight) return inflight
+	if (inflight[station]) return inflight[station]
 
-	inflight = (async () => {
+	inflight[station] = (async () => {
 		try {
-			const payload = await $fetch<EmbedPayload>(embedUrl(), {
+			const payload = await $fetch<EmbedPayload>(embedUrl(station), {
 				timeout: 8_000,
 				headers: { Accept: 'application/json' },
 			})
 			const ok = Array.isArray(payload?.currConditionValues) && payload.currConditionValues.length > 0
-			cache.current = { fetchedAt: Date.now(), payload: ok ? payload : null }
+			caches[station] = { fetchedAt: Date.now(), payload: ok ? payload : null }
 			return ok ? payload : null
 		} catch (error: unknown) {
-			console.error('[pichlberg-embed] fetch failed:', (error as { message?: string })?.message ?? error)
-			cache.current = { fetchedAt: Date.now(), payload: null }
+			console.error(`[${station}-embed] fetch failed:`, (error as { message?: string })?.message ?? error)
+			caches[station] = { fetchedAt: Date.now(), payload: null }
 			return null
 		} finally {
-			inflight = null
+			inflight[station] = null
 		}
 	})()
 
-	return inflight
+	return inflight[station]
+}
+
+async function displayFor(station: EmbedStation): Promise<{ ts: number; condition: Partial<ICondition> } | null> {
+	const payload = await loadEmbed(station)
+	if (!payload) return null
+	const condition = conditionFromPayload(payload, true)
+	if (!condition) return null
+	return { ts: timestampSeconds(payload), condition }
 }
 
 /** Same shape as the local station JSON. Temperatures °F, wind mph, so the DB path converts them. */
 export async function getPichlbergEmbedMeasurement(): Promise<{ data: { did: string; ts: number; conditions: Partial<ICondition>[] } } | null> {
-	const payload = await loadEmbed()
+	const payload = await loadEmbed('pichlberg')
 	if (!payload) return null
 	const condition = conditionFromPayload(payload, false)
 	if (!condition) return null
@@ -148,9 +168,10 @@ export async function getPichlbergEmbedMeasurement(): Promise<{ data: { did: str
 
 /** Already °C and km/h, matching /api/weatherlink/current. */
 export async function getPichlbergEmbedDisplay(): Promise<{ ts: number; condition: Partial<ICondition> } | null> {
-	const payload = await loadEmbed()
-	if (!payload) return null
-	const condition = conditionFromPayload(payload, true)
-	if (!condition) return null
-	return { ts: timestampSeconds(payload), condition }
+	return displayFor('pichlberg')
+}
+
+/** Already °C and km/h, matching /api/weatherlink/current. */
+export async function getSatteleEmbedDisplay(): Promise<{ ts: number; condition: Partial<ICondition> } | null> {
+	return displayFor('sattele')
 }

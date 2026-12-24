@@ -4,7 +4,7 @@
  */
 import crypto from 'node:crypto'
 import type { ICondition } from '~/types'
-import { getPichlbergEmbedDisplay } from '../../utils/pichlbergEmbed'
+import { getPichlbergEmbedDisplay, getSatteleEmbedDisplay } from '../../utils/pichlbergEmbed'
 
 const WL_URL = 'https://api.weatherlink.com/v2/current'
 
@@ -204,6 +204,15 @@ export default defineEventHandler(async (event) => {
 		if (stationId === '33570' && res.status !== 200) {
 			const embed = await getPichlbergEmbedDisplay()
 			if (embed) res = { status: 200, data: embed }
+		}
+		// Station 92575 still answers, but the old device stopped updating. Prefer Sattele NEW when that reading is stale.
+		if (stationId === '92575') {
+			const apiTs = res.status === 200 && typeof (res.data as { ts?: number }).ts === 'number' ? (res.data as { ts: number }).ts : 0
+			const stale = !apiTs || Date.now() / 1000 - apiTs > 2 * 60 * 60
+			if (stale) {
+				const embed = await getSatteleEmbedDisplay()
+				if (embed) res = { status: 200, data: embed }
+			}
 		}
 		const ttl = res.status === 200 ? CACHE_TTL_MS : ERROR_CACHE_TTL_MS
 		cacheMap.set(cacheKey, { expiresAt: now + ttl, result: res })
