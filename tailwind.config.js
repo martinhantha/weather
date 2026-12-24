@@ -4,6 +4,7 @@ module.exports = {
 		'./components/**/*.{js,vue,ts}',
 		'./layouts/**/*.vue',
 		'./pages/**/*.vue',
+		'./shared/**/*.{js,vue,ts}',
 		'./plugins/**/*.{js,ts}',
 		'./app.vue',
 		'./error.vue',
